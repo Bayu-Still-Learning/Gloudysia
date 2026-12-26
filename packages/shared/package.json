@@ -1,0 +1,1 @@
+{"name":"@glodysia/shared","version":"0.1.0","type":"module","exports":{".":"./index.ts","./survival":"./survival.ts","./building":"./building.ts","./movement":"./movement.ts","./map":"./map.ts","./world":"./world.ts"},"dependencies":{"@glodysia/game-data":"*"},"scripts":{"test":"tsx survival.test.ts && tsx building.test.ts && tsx world.test.ts"}}

@@ -1,0 +1,28 @@
+{
+  "name": "glodysia",
+  "private": true,
+  "engines": {
+    "node": "22.x"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev -w web",
+    "dev:server": "npm run dev -w server",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "dev": "concurrently -k \"npm run dev:server\" \"npm run dev:web\"",
+    "lint": "eslint apps packages",
+    "test:multiplayer": "node apps/web/multiplayer.test.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.0",
+    "eslint": "^9.35.0",
+    "@eslint/js": "^9.35.0",
+    "typescript-eslint": "^8.43.0",
+    "eslint-plugin-react-hooks": "^5.2.0"
+  }
+}

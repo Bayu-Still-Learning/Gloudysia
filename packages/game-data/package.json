@@ -1,0 +1,1 @@
+{"name":"@glodysia/game-data","version":"0.1.0","type":"module","exports":{"./science":"./science.ts"},"scripts":{"test":"tsx science.test.ts"}}
