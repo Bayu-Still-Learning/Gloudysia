@@ -42,7 +42,7 @@ export default function Home() {
         <input className="rounded bg-white px-3 py-2 text-black" aria-label="Kode dunia" placeholder="Kode dunia" value={code} onChange={(e) => setCode(e.target.value)} />
         <button className={btn} disabled={busy || locked || !code.trim()} onClick={() => connect(true)}>Gabung</button>
       </div>
-      {supabase && <Account token={token} busy={busy} open={(id) => connect(false, id)} />}
+      {supabase && <Account busy={busy} open={(id: string) => connect(false, id)} />}
       <p role="alert" className="mt-3 h-6">{error}</p>
     </main>
   );

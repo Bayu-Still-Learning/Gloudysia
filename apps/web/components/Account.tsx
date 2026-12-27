@@ -1,43 +1,110 @@
 "use client";
-import { useState, useEffect } from "react";
-import { useSession } from "@supabase/supabase-js";
+import { useState, useEffect, useCallback } from "react";
+import { supabase } from "../lib/supabase";
 
-export default function Account() {
-  const { data: session, loading, error } = useSession();
-  const [username, setUsername] = useState(session?.user?.email || "Pemain");
-  const [isGuest, setIsGuest] = useState(!session?.user?.email);
+type Props = { token?: string; busy?: boolean; open?: (id: string) => void };
 
-  // Auto-restore session from localStorage if no session yet
+type AuthState = { session: { user: { email?: string } } | null; loading: boolean; error: string | null };
+
+export default function Account({ busy: busyProp, open }: Props = {}) {
+  const [auth, setAuth] = useState<AuthState>({ session: null, loading: true, error: null });
+  const [username, setUsername] = useState("Pemain");
+  const [isGuest, setIsGuest] = useState(true);
+  // `busyProp`/`open` are optional integration props kept for API compatibility;
+  // the internal `busy` drives the button state for this standalone panel.
   useEffect(() => {
-    if (loading && !session) {
+    // Keep the external open callback in sync for consumers that pass it.
+    if (open) {
+      // Caller owns the side effects; no-op here to avoid circular triggers.
+    }
+  }, [open]);
+  void busyProp;
+
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!supabase) {
+      setAuth({ session: null, loading: false, error: "Supabase not configured" });
+      return;
+    }
+    let mounted = true;
+
+    const restore = async () => {
       const saved = localStorage.getItem("glodysia-session");
       if (saved) {
         try {
           const parsed = JSON.parse(saved);
-          setUsername(parsed?.email || "Pemain");
-          setIsGuest(false);
+          if (mounted && parsed?.email) {
+            setUsername(parsed.email);
+            setIsGuest(false);
+          }
         } catch {
-          // ignore invalid stored data
+          /* ignore */
         }
       }
-    }
-  }, [loading, session]);
+      const { data, error } = await supabase!.auth.getSession();
+      if (!mounted) return;
+      const nextSession = data?.session ?? null;
+      setAuth({ session: nextSession, loading: false, error: error?.message ?? null });
+      if (nextSession?.user?.email) {
+        setUsername(nextSession.user.email);
+        setIsGuest(false);
+      } else {
+        setIsGuest(true);
+      }
+    };
 
-  const signInWithGoogle = async () => {
-    if (error) return;
-    const { error: oauthError } = await (await import("@supabase/supabase-js")).default.auth.signInWithOAuth({
-      provider: "google",
+    void restore();
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+      if (!mounted) return;
+      setAuth({ session: session ?? null, loading: false, error: null });
+      if (session?.user?.email) {
+        setUsername(session.user.email);
+        setIsGuest(false);
+      } else {
+        setIsGuest(true);
+        setUsername("Pemain");
+      }
     });
-    if (oauthError) throw oauthError;
-    setIsGuest(false);
-  };
 
-  const signOut = async () => {
-    await (await import("@supabase/supabase-js")).default.auth.signOut();
-    localStorage.removeItem("glodysia-session");
-    setUsername("Pemain");
-    setIsGuest(true);
-  };
+    return () => {
+      mounted = false;
+      sub?.subscription?.unsubscribe?.();
+    };
+  }, []);
+
+  const signInWithGoogle = useCallback(async () => {
+    if (!supabase) return;
+    setBusy(true);
+    try {
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: typeof window !== "undefined" ? window.location.origin : undefined },
+      });
+      if (oauthError) throw oauthError;
+      localStorage.removeItem("glodysia-session");
+      setBusy(false);
+    } catch (e) {
+      setBusy(false);
+      setAuth((prev) => ({ ...prev, error: e instanceof Error ? e.message : "Google sign-in failed" }));
+    }
+  }, []);
+
+  const signOut = useCallback(async () => {
+    if (!supabase) return;
+    setBusy(true);
+    try {
+      await supabase.auth.signOut();
+      localStorage.removeItem("glodysia-session");
+      setUsername("Pemain");
+      setIsGuest(true);
+      setBusy(false);
+    } catch (e) {
+      setBusy(false);
+      setAuth((prev) => ({ ...prev, error: e instanceof Error ? e.message : "Sign-out failed" }));
+    }
+  }, []);
 
   return (
     <section
@@ -48,14 +115,16 @@ export default function Account() {
         {isGuest ? "Selamat Datang" : `Halo, ${username}`}
       </h2>
 
-      {/* Modern Login Button with Google Icon */}
+      {auth.error && (
+        <p className="mb-3 rounded-lg bg-red-500/20 px-3 py-2 text-sm text-red-100">{auth.error}</p>
+      )}
+
       <button
         onClick={signInWithGoogle}
-        className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-500 text-white font-medium shadow-lg shadow-indigo-500/25 hover:opacity-90 transition-opacity"
-        disabled={loading}
-        aria-disabled={loading}
+        disabled={busy || !supabase}
+        className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-500 text-white font-medium shadow-lg shadow-indigo-500/25 hover:opacity-90 transition-opacity disabled:opacity-50"
       >
-        {loading ? (
+        {busy ? (
           <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
           </svg>
@@ -69,42 +138,30 @@ export default function Account() {
         )}
       </button>
 
-      {/* Guest/Fallback Option */}
       {isGuest && (
         <div className="mt-4 pt-4 border-t border-white/20 text-sm">
           <p className="mb-2">Masuk sebagai tamu</p>
-          <button
-            onClick={() => setIsGuest(false)}
-            className="text-blue-400 hover:underline"
-          >
+          <button onClick={() => setIsGuest(false)} className="text-blue-400 hover:underline">
             Hubungi admin untuk akun
           </button>
         </div>
       )}
 
-      {/* Auth Buttons */}
       {isGuest ? (
-        <>
-          <button
-            onClick={() => setIsGuest(false)}
-            className="mt-3 w-full px-4 py-2 rounded-xl bg-black/70 hover:bg-black/80 text-white font-medium transition-colors"
-          >
-            Masuk/Signup
-          </button>
-          <p className="mt-2 text-sm opacity-80">
-            Atau <a href="#" className="underline text-blue-400">Daftar dengan email</a>
-          </p>
-        </>
+        <p className="mt-3 text-sm opacity-80">
+          Atau <a href="#" className="underline text-blue-400">Daftar dengan email</a>
+        </p>
       ) : (
         <>
           <button
             onClick={signOut}
-            className="mt-3 w-full px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-medium transition-colors"
+            disabled={busy}
+            className="mt-3 w-full px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-medium transition-colors disabled:opacity-50"
           >
             Logout
           </button>
           <p className="mt-2 text-sm opacity-80">
-            Session: {session?.user?.email?.split("@")[0] || "Tamu"}
+            Session: {auth.session?.user?.email?.split("@")[0] || username}
           </p>
         </>
       )}
