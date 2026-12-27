@@ -2,7 +2,7 @@
 import { Instances, Instance } from "@react-three/drei";
 import { BallCollider, CylinderCollider, RigidBody } from "@react-three/rapier";
 import { useMemo } from "react";
-import { PlaneGeometry } from "three";
+import { BufferAttribute, PlaneGeometry } from "three";
 import { bushes, grass, height, pines, rocks, trees, WORLD_RADIUS, WORLD_SIZE } from "./map";
 import { useWaterMaterial } from "../shaders";
 
@@ -52,7 +52,7 @@ export default function World() {
       const c = terrainColor(y, d);
       colors[i * 3] = c[0]; colors[i * 3 + 1] = c[1]; colors[i * 3 + 2] = c[2];
     }
-    g.setAttribute("color", new (p.array.constructor as any)(colors));
+    g.setAttribute("color", new BufferAttribute(colors, 3));
     g.computeVertexNormals();
     return g;
   }, []);
