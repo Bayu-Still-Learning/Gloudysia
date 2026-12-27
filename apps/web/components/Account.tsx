@@ -141,9 +141,7 @@ export default function Account({ busy: busyProp, open }: Props = {}) {
       {isGuest && (
         <div className="mt-4 pt-4 border-t border-white/20 text-sm">
           <p className="mb-2">Masuk sebagai tamu</p>
-          <button onClick={() => setIsGuest(false)} className="text-blue-400 hover:underline">
-            Hubungi admin untuk akun
-          </button>
+          <a href="/auth" className="text-gold/90 hover:underline">Lanjut ke halaman autentikasi</a>
         </div>
       )}
 
