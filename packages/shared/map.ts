@@ -56,7 +56,9 @@ export function scatter(count: number, seed: number, spread = WORLD_RADIUS * 0.9
   return out;
 }
 
-// Jumlah & seed bertahap; vegetasi lebih banyak untuk dunia yang lebih besar.
+export function getTerrainHeight(x: number, z: number) {
+  return height(x, z);
+}
 export const trees = scatter(320, 1, WORLD_RADIUS * 0.95);
 export const rocks = scatter(160, 900, WORLD_RADIUS * 0.95);
 export const grass = scatter(5200, 2000, WORLD_RADIUS * 0.98);

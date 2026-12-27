@@ -4,7 +4,7 @@ import { CapsuleCollider, RapierRigidBody, RigidBody, useRapier } from "@react-t
 import { useEffect, useRef, type RefObject } from "react";
 import { Group, Vector3 } from "three";
 import type { ItemId } from "@glodysia/shared/survival";
-import { bushes, height, riverX, rocks, trees } from "../world/map";
+import { bushes, getTerrainHeight, height, riverX, rocks, trees } from "../world/map";
 
 export type Activity = { running: boolean; wet: boolean; canRun: boolean; x: number; y: number; z: number; face: number };
 export type Drop = { id: number; item: ItemId; x: number; z: number };
@@ -16,7 +16,7 @@ export default function Player({ onNear, onUse, activity, drops, buildings }: Pr
   const keys = useRef(new Set<string>()), cam = useRef({ yaw: 0, pitch: 0.4, dist: 9, targetDist: 9 }), near = useRef("");
   const { world, rapier } = useRapier();
   const el = useThree((s) => s.gl.domElement);
-  const groundRef = useRef(0); // coyote time
+  const spawnY = getTerrainHeight(0, 0) + 2;
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -94,7 +94,7 @@ export default function Player({ onNear, onUse, activity, drops, buildings }: Pr
         <meshStandardMaterial color={{ wood: "#8a5a33", stone: "#9a968c", berry: "#b23a5a", charcoal: "#222222", axe: "#5c6b73", pick: "#3d464c" }[d.item]} />
       </mesh>
     ))}
-    <RigidBody ref={body} position={[0, 3, 0]} lockRotations colliders={false} canSleep={false}>
+    <RigidBody ref={body} position={[0, spawnY, 0]} lockRotations colliders={false} canSleep={false}>
       <CapsuleCollider args={[0.5, 0.4]} friction={0} />
       <group ref={model}>
         <mesh position-y={0.1} castShadow><capsuleGeometry args={[0.28, 0.45]} /><meshStandardMaterial color="#2f7f86" /></mesh>
