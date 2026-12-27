@@ -13,9 +13,10 @@ type Props = { onNear: (s: string) => void; onUse: (s: string) => void; activity
 export default function Player({ onNear, onUse, activity, drops, buildings }: Props) {
   const body = useRef<RapierRigidBody>(null), model = useRef<Group>(null);
   const limbs = useRef<(Group | null)[]>([]);
-  const keys = useRef(new Set<string>()), cam = useRef({ yaw: 0, pitch: 0.4 }), near = useRef("");
+  const keys = useRef(new Set<string>()), cam = useRef({ yaw: 0, pitch: 0.4, dist: 9, targetDist: 9 }), near = useRef("");
   const { world, rapier } = useRapier();
   const el = useThree((s) => s.gl.domElement);
+  const groundRef = useRef(0); // coyote time
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -31,11 +32,17 @@ export default function Player({ onNear, onUse, activity, drops, buildings }: Pr
       cam.current.yaw -= e.movementX * 0.005;
       cam.current.pitch = Math.min(1.2, Math.max(0.1, cam.current.pitch + e.movementY * 0.004));
     };
+    const zoom = (e: WheelEvent) => {
+      e.preventDefault();
+      cam.current.targetDist = Math.min(22, Math.max(2.5, cam.current.targetDist + e.deltaY * 0.01));
+    };
+    const pinch = (e: TouchEvent) => { /* pinch sederhana: pakai deltaY bila satu jari */ };
+    el.addEventListener("wheel", zoom, { passive: false });
+    el.addEventListener("touchmove", pinch, { passive: true });
     addEventListener("keydown", down); addEventListener("keyup", up); addEventListener("blur", clear);
-    el.addEventListener("pointermove", move);
     return () => {
       removeEventListener("keydown", down); removeEventListener("keyup", up); removeEventListener("blur", clear);
-      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointermove", move); el.removeEventListener("wheel", zoom); el.removeEventListener("touchmove", pinch);
     };
   }, [el, onUse]);
 
@@ -48,14 +55,23 @@ export default function Player({ onNear, onUse, activity, drops, buildings }: Pr
     const speed = keys.current.has("ShiftLeft") && activity.current.canRun ? 8 : 4.5;
     const p = b.translation(), v = b.linvel();
     const grounded = !!world.castRay(new rapier.Ray(p, { x: 0, y: -1, z: 0 }), 1.05, true, undefined, undefined, undefined, b);
-    b.setLinvel({ x: dir.x * speed, y: k("Space") && grounded ? 6 : v.y, z: dir.z * speed }, true);
+    // coyote time: tetap boleh lompat beberapa frame setelah keluar dari tanah
+    if (grounded) groundRef.current = 0; else groundRef.current += dt;
+    const canJump = grounded || groundRef.current < 0.12;
+    b.setLinvel({ x: dir.x * speed, y: k("Space") && canJump ? 6 : v.y, z: dir.z * speed }, true);
     const moving = dir.lengthSq() > 0;
     if (moving && model.current) model.current.rotation.y = Math.atan2(dir.x, dir.z);
     const swing = moving ? Math.sin(clock.elapsedTime * speed * 2) * 0.7 : 0;
     limbs.current.forEach((l, i) => l && (l.rotation.x = i % 2 ? swing : -swing));
     const target = new Vector3(p.x, p.y + 1, p.z);
-    const offset = new Vector3(0, Math.sin(pitch), Math.cos(pitch)).multiplyScalar(9).applyAxisAngle(new Vector3(0, 1, 0), yaw);
-    camera.position.lerp(offset.add(target), 1 - Math.exp(-10 * dt));
+    // kamera third-person dengan zoom scroll (damping), anti-clip tanah
+    cam.current.dist += (cam.current.targetDist - cam.current.dist) * (1 - Math.exp(-6 * dt));
+    const offset = new Vector3(0, Math.sin(pitch), Math.cos(pitch)).multiplyScalar(cam.current.dist).applyAxisAngle(new Vector3(0, 1, 0), yaw);
+    const desired = offset.add(target);
+    // jaga kamera tidak di bawah permukaan tanah
+    const minY = height(desired.x, desired.z) + 1.2;
+    desired.y = Math.max(desired.y, minY);
+    camera.position.lerp(desired, 1 - Math.exp(-10 * dt));
     camera.lookAt(target);
     const wet = Math.abs(p.x - riverX(p.z)) < 3;
     Object.assign(activity.current, { running: moving && speed > 5, wet, x: p.x, y: p.y, z: p.z, face: model.current?.rotation.y ?? 0 });

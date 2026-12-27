@@ -11,6 +11,7 @@ import { Buildings, Ghost, spot } from "../game/building/Buildings";
 import { Client, type Room } from "colyseus.js";
 import Others from "../game/multiplayer/Others";
 import { apply, type Action } from "@glodysia/shared/world";
+import { WORLD_RADIUS } from "@glodysia/shared/map";
 import { sounds, startSound } from "../lib/sound";
 import World from "../game/world/World";
 
@@ -151,10 +152,11 @@ export default function Game({ room }: { room: Room | null }) {
     <div className="relative h-full select-none text-white">
       <Canvas shadows dpr={high ? [1, 2] : 0.75}>
         <color attach="background" args={[sky]} />
-        <fog attach="fog" args={[sky, 25, 60]} />
+        <fogExp2 args={[sky, 0.0028]} />
         <hemisphereLight args={["#fff3d6", "#33452a", night ? 0.5 : 1.6]} />
-        <directionalLight castShadow={high} position={[20, 30, 10]} intensity={night ? 0.4 : 2} shadow-mapSize={[2048, 2048]}
-          shadow-camera-left={-40} shadow-camera-right={40} shadow-camera-top={40} shadow-camera-bottom={-40} />
+        <directionalLight castShadow={high} position={[60, 80, 40]} intensity={night ? 0.4 : 2} shadow-mapSize={[2048, 2048]}
+          shadow-camera-left={-WORLD_RADIUS} shadow-camera-right={WORLD_RADIUS} shadow-camera-top={WORLD_RADIUS} shadow-camera-bottom={-WORLD_RADIUS}
+          shadow-bias={-0.0005} />
         <Physics><Land /><Player onNear={onNear} onUse={onUse} activity={activity} drops={drops} buildings={game.current.buildings} /><Buildings list={game.current.buildings} />{ghost && <Ghost type={ghost} rot={rot} activity={activity} />}</Physics>
         {live && <Others room={live} onCount={setCount} />}
       </Canvas>
