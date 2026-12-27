@@ -17,6 +17,7 @@ export default function Player({ onNear, onUse, activity, drops, buildings }: Pr
   const { world, rapier } = useRapier();
   const el = useThree((s) => s.gl.domElement);
   const spawnY = getTerrainHeight(0, 0) + 2;
+  const groundRef = useRef(0); // coyote time
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
