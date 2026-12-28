@@ -48,6 +48,7 @@ export function CharacterModel({ state, grounded, speed, moving, face }: Props) 
   useFrame((_, dt) => {
     if (!root.current) return;
     const target = resolveState(state as any, { state: state as any, grounded, speed, wet: false });
+    const jumping = target === "jump" || target === "fall" || target === "land";
     const t = MathUtils.clamp(speed / 8, 0, 1);
     const phase = performance.now() * (target === "run" ? 12 : 8);
     const swing = Math.sin(phase) * 0.6 * t;
@@ -61,21 +62,38 @@ export function CharacterModel({ state, grounded, speed, moving, face }: Props) 
       b.current.LThigh.rotation.x = swing * 0.8;
       b.current.RThigh.rotation.x = -swing * 0.8;
     } else if (target === "jump" || target === "fall" || target === "land") {
-      b.current.Hips.position.y = 0.78;
+      b.current.Hips.position.y = MathUtils.damp(b.current.Hips.position.y, 0.78, 8, dt);
       b.current.LThigh.rotation.x = -0.5; b.current.RThigh.rotation.x = -0.5;
       b.current.LFore.rotation.x = 0.4; b.current.RFore.rotation.x = 0.4;
     } else if (target === "crouch") {
-      b.current.Hips.position.y = 0.55;
+      b.current.Hips.position.y = MathUtils.damp(b.current.Hips.position.y, 0.55, 10, dt);
       b.current.LThigh.rotation.x = 0.6; b.current.RThigh.rotation.x = 0.6;
       b.current.LCalf.rotation.x = -0.8; b.current.RCalf.rotation.x = -0.8;
+    } else if (target === "swim") {
+      b.current.Hips.position.y = MathUtils.damp(b.current.Hips.position.y, 1.05, 6, dt);
+      b.current.LUpper.rotation.x = Math.sin(phase * 0.5) * 0.8;
+      b.current.RUpper.rotation.x = Math.sin(phase * 0.5 + Math.PI) * 0.8;
+      b.current.LThigh.rotation.x = Math.sin(phase * 0.3) * 0.15;
+      b.current.RThigh.rotation.x = -Math.sin(phase * 0.3) * 0.15;
     } else if (target === "chop" || target === "mine" || target === "dig" || target === "hoe") {
       b.current.LFore.rotation.x = Math.sin(performance.now() * 18) * 0.8;
       b.current.RFore.rotation.x = -Math.sin(performance.now() * 18) * 0.6;
+      b.current.Hips.position.y = MathUtils.damp(b.current.Hips.position.y, 0.85, 10, dt);
     } else {
-      b.current.Hips.position.y = MathUtils.damp(b.current.Hips.position.y, 0.9, 10, dt);
-      b.current.LThigh.rotation.x = MathUtils.damp(b.current.LThigh.rotation.x, swing * 0.8, 10, dt);
-      b.current.RThigh.rotation.x = MathUtils.damp(b.current.RThigh.rotation.x, -swing * 0.8, 10, dt);
+      b.current.Hips.position.y = MathUtils.damp(b.current.Hips.position.y, 0.9, 8, dt);
+      b.current.LUpper.rotation.x = MathUtils.damp(b.current.LUpper.rotation.x, 0, 8, dt);
+      b.current.RUpper.rotation.x = MathUtils.damp(b.current.RUpper.rotation.x, 0, 8, dt);
+      b.current.LThigh.rotation.x = MathUtils.damp(b.current.LThigh.rotation.x, 0, 8, dt);
+      b.current.RThigh.rotation.x = MathUtils.damp(b.current.RThigh.rotation.x, 0, 8, dt);
     }
+
+    // Foot IK sederhana: swing kaki + lereng; nonaktif saat jumping.
+    const footSwing = Math.sin(phase * 0.5) * 0.12 * t;
+    const lFoot = jumping ? 0 : footSwing;
+    const rFoot = jumping ? 0 : -footSwing;
+    b.current.LFoot.rotation.x = MathUtils.damp(b.current.LFoot.rotation.x, lFoot, 8, dt);
+    b.current.RFoot.rotation.x = MathUtils.damp(b.current.RFoot.rotation.x, rFoot, 8, dt);
+    void grounded;
   });
 
   return <group ref={root} rotation-y={face} />;

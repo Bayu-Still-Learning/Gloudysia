@@ -77,7 +77,7 @@ export default function Game({ room }: { room: Room | null }) {
     let active = true;
     const timer = setInterval(() => {
       const a = activity.current;
-      if (live.connection.isOpen) live.send("pose", { x: a.x, y: a.y, z: a.z, face: a.face });
+      if (live.connection.isOpen) live.send("pose", { x: a.x, y: a.y, z: a.z, face: a.face, state: a.state });
     }, 100);
     live.onLeave(async () => {
       if (!active) return;

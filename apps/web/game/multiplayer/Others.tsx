@@ -12,9 +12,13 @@ function Avatar({ id, poses }: { id: string; poses: Map<string, Pose> }) {
     if (!p || !g) return;
     target.current.set(p.x, p.y, p.z);
     const moving = g.position.distanceTo(target.current) > 0.1;
-    g.position.lerp(target.current, 1 - Math.exp(-12 * dt));
+    g.position.lerp(target.current, 1 - Math.exp(-10 * dt));
     g.rotation.y = p.face;
-    legs.current.forEach((l, i) => l && (l.rotation.x = moving ? Math.sin(clock.elapsedTime * 10) * (i ? 0.7 : -0.7) : 0));
+    const movingAmt = g.position.distanceTo(target.current);
+    const state = (p as any).state;
+    const isAction = state && ["chop", "mine", "dig", "hoe", "gather", "pickup", "eat", "drink", "craft", "build", "fish", "bow", "sit", "wave"].includes(state);
+    const swing = moving && !isAction ? Math.sin(clock.elapsedTime * 10) * (state === "run" ? 1.1 : 0.7) : 0;
+    legs.current.forEach((l, i) => l && (l.rotation.x = isAction ? 0 : swing * (i ? 1 : -1)));
   });
   return (
     <group ref={ref}>

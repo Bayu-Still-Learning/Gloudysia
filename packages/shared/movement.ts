@@ -1,4 +1,4 @@
-export type Pose = { x: number; y: number; z: number; face: number };
+export type Pose = { x: number; y: number; z: number; face: number; state?: string };
 /** tolak data rusak, keluar dunia, atau berpindah lebih cepat dari lari */
 export function accept(prev: Pose, next: Pose, seconds: number) {
   const n = [next?.x, next?.y, next?.z, next?.face];
