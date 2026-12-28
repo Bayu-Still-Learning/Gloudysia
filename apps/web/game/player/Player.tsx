@@ -4,9 +4,10 @@ import { CapsuleCollider, RapierRigidBody, RigidBody, useRapier } from "@react-t
 import { useEffect, useRef, type RefObject } from "react";
 import { Group, Vector3 } from "three";
 import type { ItemId } from "@glodysia/shared/survival";
+import { CharacterModel } from "./CharacterModel";
 import { bushes, getTerrainHeight, height, riverX, rocks, trees } from "../world/map";
 
-export type Activity = { running: boolean; wet: boolean; canRun: boolean; x: number; y: number; z: number; face: number };
+export type Activity = { running: boolean; wet: boolean; canRun: boolean; x: number; y: number; z: number; face: number; state?: string };
 export type Drop = { id: number; item: ItemId; x: number; z: number };
 type Props = { onNear: (s: string) => void; onUse: (s: string) => void; activity: RefObject<Activity>; drops: Drop[]; buildings: { id: number; x: number; z: number }[] };
 
@@ -75,7 +76,7 @@ export default function Player({ onNear, onUse, activity, drops, buildings }: Pr
     camera.position.lerp(desired, 1 - Math.exp(-10 * dt));
     camera.lookAt(target);
     const wet = Math.abs(p.x - riverX(p.z)) < 3;
-    Object.assign(activity.current, { running: moving && speed > 5, wet, x: p.x, y: p.y, z: p.z, face: model.current?.rotation.y ?? 0 });
+    Object.assign(activity.current, { running: moving && speed > 5, wet, x: p.x, y: p.y, z: p.z, face: model.current?.rotation.y ?? 0, state: (moving && speed > 5) ? "run" : (moving ? "walk" : "idle") });
     const close = (x: number, z: number) => Math.hypot(x - p.x, z - p.z) < 1.8;
     const at = (kind: string, l: [number, number, number][]) => {
       const i = l.findIndex(([x, , z]) => close(x, z));
@@ -86,6 +87,9 @@ export default function Player({ onNear, onUse, activity, drops, buildings }: Pr
     const found = d ? `jatuh:${d.id}` : h ? `bangunan:${h.id}` : at("semak", bushes) || at("pohon", trees) || at("batu", rocks) || (Math.abs(p.x - riverX(p.z)) < 4 ? "sungai" : "");
     if (found !== near.current) { near.current = found; onNear(found); }
   });
+// Komputasi dinamis untuk karakter (dipakai JSX & animasi).
+  const playerMoving = keys.current.has("KeyW") || keys.current.has("KeyA") || keys.current.has("KeyS") || keys.current.has("KeyD");
+  const playerSpeed = keys.current.has("ShiftLeft") && activity.current.canRun ? 8 : 4.5;
 
   return (
     <>
@@ -98,14 +102,7 @@ export default function Player({ onNear, onUse, activity, drops, buildings }: Pr
     <RigidBody ref={body} position={[0, spawnY, 0]} lockRotations colliders={false} canSleep={false}>
       <CapsuleCollider args={[0.5, 0.4]} friction={0} />
       <group ref={model}>
-        <mesh position-y={0.1} castShadow><capsuleGeometry args={[0.28, 0.45]} /><meshStandardMaterial color="#2f7f86" /></mesh>
-        <mesh position-y={0.75} castShadow><sphereGeometry args={[0.3, 16, 16]} /><meshStandardMaterial color="#d9a47a" /></mesh>
-        {[[-0.4, 0.35], [0.4, 0.35], [-0.15, -0.25], [0.15, -0.25]].map(([x, y], i) => (
-          // urutan ayunan: lengan dan kaki bersilangan
-          <group key={i} position={[x, y, 0]} ref={(g) => { limbs.current[i === 3 ? 2 : i === 2 ? 3 : i] = g; }}>
-            <mesh position-y={-0.3} castShadow><capsuleGeometry args={[0.1, 0.4]} /><meshStandardMaterial color="#4a3a2c" /></mesh>
-          </group>
-        ))}
+        <CharacterModel state={activity.current.state ?? "idle"} grounded={!!world} speed={playerSpeed} moving={playerMoving} face={model.current?.rotation.y ?? 0} />
       </group>
     </RigidBody>
     </>
