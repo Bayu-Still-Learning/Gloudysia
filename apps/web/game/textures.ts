@@ -1,4 +1,4 @@
-import { CanvasTexture, Color, RepeatWrapping } from 'three';
+import { CanvasTexture, RepeatWrapping } from 'three';
 
 // Deterministic value-noise helpers (Perlin-style) implemented locally
 function hash2(x: number, y: number): number {
@@ -56,10 +56,90 @@ export function terrainTexture(size = 512) {
   tex.anisotropy = 8;
   return tex;
 }
-export function sandTexture(size=512) { /* similar to terrainTexture, yellower, speckled */ }
 
-export function mossTexture(size=512) { /* moss highlight */ }
+// Yellowish, speckled sand texture.
+export function sandTexture(size = 512) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  for (let x = 0; x < size; x++) {
+    for (let y = 0; y < size; y++) {
+      const nx = x / size, ny = y / size;
+      const grain = fbm2(nx * 40, ny * 40, 3);
+      const shade = 0.88 + grain * 0.24;
+      const r = Math.round(203 * shade), g = Math.round(179 * shade), b = Math.round(129 * shade);
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+  const tex = new CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
 
-export function stoneTexture(size=512) { /* grayscale+crack overlay */ }
+// Mossy green patches with organic variation.
+export function mossTexture(size = 512) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  for (let x = 0; x < size; x++) {
+    for (let y = 0; y < size; y++) {
+      const nx = x / size, ny = y / size;
+      const m = fbm2(nx * 10, ny * 10, 4);
+      const base = m > 0.55 ? '#5c763b' : '#3a5036';
+      const shade = 0.85 + fbm2(nx * 30, ny * 30, 2) * 0.3;
+      const r = Math.round(parseInt(base.slice(1, 3), 16) * shade);
+      const g = Math.round(parseInt(base.slice(3, 5), 16) * shade);
+      const b = Math.round(parseInt(base.slice(5, 7), 16) * shade);
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+  const tex = new CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
 
-// ... Air and ore textures are in shaders or with emissive overlays
+// Grayscale stone with subtle crack overlay.
+export function stoneTexture(size = 512) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  for (let x = 0; x < size; x++) {
+    for (let y = 0; y < size; y++) {
+      const nx = x / size, ny = y / size;
+      const c = fbm2(nx * 20, ny * 20, 4);
+      const shade = 0.7 + c * 0.6;
+      const v = Math.round(138 * shade);
+      ctx.fillStyle = `rgb(${v},${Math.max(0, v - 3)},${Math.max(0, v - 14)})`;
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+  const tex = new CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// Opaque ore-like texture (used with emissive overlays in shaders/materials).
+export function oreTexture(size = 512) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  for (let x = 0; x < size; x++) {
+    for (let y = 0; y < size; y++) {
+      const nx = x / size, ny = y / size;
+      const n = fbm2(nx * 14, ny * 14, 3);
+      const shade = 0.6 + n * 0.8;
+      const v = Math.round(160 * shade);
+      ctx.fillStyle = `rgb(${v},${Math.min(255, v + 20)},74)`;
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+  const tex = new CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
